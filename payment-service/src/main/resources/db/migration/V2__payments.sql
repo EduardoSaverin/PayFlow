@@ -1,0 +1,1 @@
+ALTER TABLE public.payment ADD constraint unique_merchant_idempotency unique(merchant_id, idempotency_key);

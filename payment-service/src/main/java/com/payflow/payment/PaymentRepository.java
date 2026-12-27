@@ -21,10 +21,10 @@ public class PaymentRepository {
         this.jdbc = jdbc;
     }
 
-    public void insert(Payment p) {
-        jdbc.sql("""
+    public int insert(Payment p) {
+        return jdbc.sql("""
                 INSERT INTO payment (id, merchant_id, user_id, idempotency_key, amount_paise, method, status)
-                VALUES (:id, :merchantId, :userId, :key, :amount, :method, :status)
+                VALUES (:id, :merchantId, :userId, :key, :amount, :method, :status) ON CONFLICT (merchant_id, idempotency_key) DO NOTHING
                 """)
                 .param("id", p.id())
                 .param("merchantId", p.merchantId())

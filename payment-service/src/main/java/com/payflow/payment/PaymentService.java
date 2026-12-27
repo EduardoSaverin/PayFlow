@@ -3,6 +3,7 @@ package com.payflow.payment;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -37,10 +38,8 @@ public class PaymentService {
         Payment payment = new Payment(UUID.randomUUID(), merchantId, request.userId(), idempotencyKey,
                 request.amountPaise(), request.method(), Payment.Status.PROCESSING, null, OffsetDateTime.now());
 
-        try {
-            payments.insert(payment);
-        } catch (DataIntegrityViolationException e) {
-            log.error("Key {} already exists", payment.idempotencyKey());
+        int rowsUpdated = payments.insert(payment);
+        if (rowsUpdated == 0) {
             existing = payments.findByKey(merchantId, idempotencyKey);
             if (!existing.isEmpty()) {
                 return existing.getFirst();
