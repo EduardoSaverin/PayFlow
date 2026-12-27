@@ -33,16 +33,16 @@ public class PaymentService {
             return existing.getFirst();
         }
 
-        limits.reserve(merchantId, request.userId(), request.amountPaise());
-
         Payment payment = new Payment(UUID.randomUUID(), merchantId, request.userId(), idempotencyKey,
                 request.amountPaise(), request.method(), Payment.Status.PROCESSING, null, OffsetDateTime.now());
 
         if (payments.insert(payment) == 0) {
             return payments.findByKey(merchantId, idempotencyKey)
                     .stream().findFirst()
-                    .orElseThrow(() -> new IllegalStateException("Payment key exists but no payment was found:" + idempotencyKey))
+                    .orElseThrow(() -> new IllegalStateException("Payment key exists but no payment was found:" + idempotencyKey));
         }
+
+        limits.reserve(merchantId, request.userId(), request.amountPaise());
 
         GatewayClient.Result result = gateway.charge(payment.id(), payment.amountPaise());
         payments.complete(payment.id(), result.status(), result.reference());
