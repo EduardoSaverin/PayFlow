@@ -3,6 +3,10 @@ package com.payflow.payment;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -14,6 +18,7 @@ public class PaymentRepository {
                    gateway_reference, created_at
             FROM payment
             """;
+    private static final Logger log = LoggerFactory.getLogger(PaymentRepository.class);
 
     private final JdbcClient jdbc;
 
@@ -22,18 +27,22 @@ public class PaymentRepository {
     }
 
     public void insert(Payment p) {
-        jdbc.sql("""
-                INSERT INTO payment (id, merchant_id, user_id, idempotency_key, amount_paise, method, status)
-                VALUES (:id, :merchantId, :userId, :key, :amount, :method, :status)
-                """)
-                .param("id", p.id())
-                .param("merchantId", p.merchantId())
-                .param("userId", p.userId())
-                .param("key", p.idempotencyKey())
-                .param("amount", p.amountPaise())
-                .param("method", p.method().name())
-                .param("status", p.status().name())
-                .update();
+        try {
+            jdbc.sql("""
+                            INSERT INTO payment (id, merchant_id, user_id, idempotency_key, amount_paise, method, status)
+                            VALUES (:id, :merchantId, :userId, :key, :amount, :method, :status)
+                            """)
+                    .param("id", p.id())
+                    .param("merchantId", p.merchantId())
+                    .param("userId", p.userId())
+                    .param("key", p.idempotencyKey())
+                    .param("amount", p.amountPaise())
+                    .param("method", p.method().name())
+                    .param("status", p.status().name())
+                    .update();
+        } catch (DuplicateKeyException e) {
+            log.error("Key {} already exists", p.idempotencyKey());
+        }
     }
 
     public void complete(UUID id, Payment.Status status, String gatewayReference) {
