@@ -29,12 +29,9 @@ Only do this on a network you trust: Grafana has no login and the database passw
 
 ## How a payment travels
 
-```
-client -> nginx -> payment-service (2 copies) -> Postgres
-                          |
-                          +--> gateway-simulator (the "bank")
-auth-service gives out tokens. payment-service checks them without calling it for each payment.
-```
+![PayFlow architecture: a client reaches Nginx, which routes to auth-service and two copies of payment-service. Those use Postgres and the gateway-simulator, and send data to the monitoring tools.](docs/images/architecture.svg)
+
+auth-service gives out tokens. payment-service checks them itself, without calling auth-service for each payment.
 
 ## Working on a lab
 

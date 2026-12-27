@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 510" width="1000" height="510" role="img" aria-labelledby="ti de">
+<title id="ti">PayFlow architecture</title>
+<desc id="de">A client reaches Nginx, which sends logins to auth-service and payments to two copies of payment-service. Payment-service stores payments in Postgres and charges the gateway-simulator. All Java services send metrics, logs and traces to the monitoring tools, shown in Grafana.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#475569"/></marker></defs>
+<style>text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}.t{font-size:16px;font-weight:600;fill:#0f172a;text-anchor:middle}.s{font-size:13px;fill:#475569;text-anchor:middle}.l{font-size:12.5px;fill:#475569}.g{font-size:14px;font-weight:600;fill:#7e22ce}</style>
+<rect width="1000" height="510" rx="14" fill="#f8fafc"/>
+<path d="M180 245 H237" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#a)"/>
+<path d="M380 245 H467" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#a)"/>
+<path d="M310 210 V90 H467" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="390" y="80" class="l" text-anchor="middle">login</text>
+<path d="M690 90 H787" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#a)"/>
+<path d="M690 230 H735 V140 H787" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#a)"/>
+<path d="M690 262 H787" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="738" y="281" class="l" text-anchor="middle">charge</text>
+<path d="M580 206 V123" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#a)" stroke-dasharray="5 5"/>
+<text x="590" y="168" class="l" text-anchor="start">fetch public keys</text>
+<path d="M580 292 V357" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="590" y="329" class="l" text-anchor="start">metrics, logs, traces</text>
+<rect x="40" y="210" width="140" height="70" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="110.0" y="242.0" class="t">Client</text>
+<text x="110.0" y="261.0" class="s">your app or k6</text>
+<rect x="240" y="210" width="140" height="70" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="310.0" y="242.0" class="t">Nginx</text>
+<text x="310.0" y="261.0" class="s">shares out traffic</text>
+<rect x="470" y="60" width="220" height="60" rx="10" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+<text x="580.0" y="87.0" class="t">auth-service</text>
+<text x="580.0" y="106.0" class="s">gives out tokens</text>
+<rect x="482" y="218" width="220" height="74" rx="10" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+<text x="592.0" y="260.0" class="t"></text>
+<rect x="470" y="206" width="220" height="74" rx="10" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+<text x="580.0" y="240.0" class="t">payment-service</text>
+<text x="580.0" y="259.0" class="s">2 copies</text>
+<rect x="790" y="60" width="170" height="110" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="875.0" y="112.0" class="t">Postgres</text>
+<text x="875.0" y="131.0" class="s">payments and merchants</text>
+<rect x="790" y="227" width="170" height="70" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="875.0" y="259.0" class="t">gateway-simulator</text>
+<text x="875.0" y="278.0" class="s">the pretend bank</text>
+<rect x="40" y="360" width="920" height="120" rx="12" fill="#faf5ff" stroke="#d8b4fe" stroke-width="1.5"/>
+<text x="62" y="386" class="g">Monitoring</text>
+<rect x="52" y="394" width="590" height="74" rx="12" fill="none" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="4 4"/>
+<rect x="62" y="402" width="170" height="58" rx="10" fill="#f3e8ff" stroke="#9333ea" stroke-width="1.5"/>
+<text x="147.0" y="428.0" class="t">Prometheus</text>
+<text x="147.0" y="447.0" class="s">metrics</text>
+<rect x="262" y="402" width="170" height="58" rx="10" fill="#f3e8ff" stroke="#9333ea" stroke-width="1.5"/>
+<text x="347.0" y="428.0" class="t">Loki</text>
+<text x="347.0" y="447.0" class="s">logs</text>
+<rect x="462" y="402" width="170" height="58" rx="10" fill="#f3e8ff" stroke="#9333ea" stroke-width="1.5"/>
+<text x="547.0" y="428.0" class="t">Tempo</text>
+<text x="547.0" y="447.0" class="s">traces</text>
+<rect x="768" y="402" width="170" height="58" rx="10" fill="#f3e8ff" stroke="#9333ea" stroke-width="1.5"/>
+<text x="853.0" y="428.0" class="t">Grafana</text>
+<text x="853.0" y="447.0" class="s">dashboards</text>
+<path d="M642 431 H765" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="703" y="422" class="l" text-anchor="middle">all shown in</text>
+</svg>
