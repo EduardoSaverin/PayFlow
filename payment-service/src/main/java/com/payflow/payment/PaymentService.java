@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,7 +36,16 @@ public class PaymentService {
 
         Payment payment = new Payment(UUID.randomUUID(), merchantId, request.userId(), idempotencyKey,
                 request.amountPaise(), request.method(), Payment.Status.PROCESSING, null, OffsetDateTime.now());
-        payments.insert(payment);
+
+        try {
+            payments.insert(payment);
+        } catch (DataIntegrityViolationException e) {
+            log.error("Key {} already exists", payment.idempotencyKey());
+            existing = payments.findByKey(merchantId, idempotencyKey);
+            if (!existing.isEmpty()) {
+                return existing.getFirst();
+            }
+        }
 
         GatewayClient.Result result = gateway.charge(payment.id(), payment.amountPaise());
         payments.complete(payment.id(), result.status(), result.reference());
