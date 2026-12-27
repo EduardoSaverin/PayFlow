@@ -38,12 +38,10 @@ public class PaymentService {
         Payment payment = new Payment(UUID.randomUUID(), merchantId, request.userId(), idempotencyKey,
                 request.amountPaise(), request.method(), Payment.Status.PROCESSING, null, OffsetDateTime.now());
 
-        int rowsUpdated = payments.insert(payment);
-        if (rowsUpdated == 0) {
-            existing = payments.findByKey(merchantId, idempotencyKey);
-            if (!existing.isEmpty()) {
-                return existing.getFirst();
-            }
+        if (payments.insert(payment) == 0) {
+            return payments.findByKey(merchantId, idempotencyKey)
+                    .stream().findFirst()
+                    .orElseThrow(() -> new IllegalStateException("Payment key exists but no payment was found:" + idempotencyKey))
         }
 
         GatewayClient.Result result = gateway.charge(payment.id(), payment.amountPaise());
