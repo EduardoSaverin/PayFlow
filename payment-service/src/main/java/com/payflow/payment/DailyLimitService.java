@@ -1,0 +1,65 @@
+package com.payflow.payment;
+
+import java.time.LocalDate;
+import java.time.ZoneId;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+
+/** Keeps each user's total for the day within the limit. */
+@Service
+public class DailyLimitService {
+
+    private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
+
+    private final JdbcClient jdbc;
+    private final PayflowProperties properties;
+
+    public DailyLimitService(JdbcClient jdbc, PayflowProperties properties) {
+        this.jdbc = jdbc;
+        this.properties = properties;
+    }
+
+    public void reserve(String merchantId, String userId, long amountPaise) {
+        long total = used(merchantId, userId) + amountPaise;
+        if (total > properties.dailyLimitPaise()) {
+            throw new LimitExceededException();
+        }
+        save(merchantId, userId, total);
+    }
+
+    public void release(String merchantId, String userId, long amountPaise) {
+        save(merchantId, userId, used(merchantId, userId) - amountPaise);
+    }
+
+    public long used(String merchantId, String userId) {
+        return jdbc.sql("""
+                SELECT used_paise FROM daily_usage
+                WHERE merchant_id = :merchantId AND user_id = :userId AND day = :day
+                """)
+                .param("merchantId", merchantId)
+                .param("userId", userId)
+                .param("day", LocalDate.now(INDIA))
+                .query(Long.class)
+                .optional()
+                .orElse(0L);
+    }
+
+    private void save(String merchantId, String userId, long usedPaise) {
+        jdbc.sql("""
+                INSERT INTO daily_usage (merchant_id, user_id, day, used_paise)
+                VALUES (:merchantId, :userId, :day, :used)
+                ON CONFLICT (merchant_id, user_id, day) DO UPDATE SET used_paise = EXCLUDED.used_paise
+                """)
+                .param("merchantId", merchantId)
+                .param("userId", userId)
+                .param("day", LocalDate.now(INDIA))
+                .param("used", usedPaise)
+                .update();
+    }
+
+    public static class LimitExceededException extends RuntimeException {
+        public LimitExceededException() {
+            super("Daily limit exceeded");
+        }
+    }
+}

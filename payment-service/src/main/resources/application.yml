@@ -1,0 +1,40 @@
+spring:
+  application:
+    name: payment-service
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 3000
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${AUTH_JWKS_URL}
+server:
+  tomcat:
+    mbeanregistry:
+      enabled: true   # exposes busy web threads to the dashboard
+  port: 8080
+  shutdown: graceful
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  metrics:
+    tags:
+      application: payment-service
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        http.client.requests: true
+payflow:
+  daily-limit-paise: 100000000   # 10,00,000 rupees per user per day
+  gateway:
+    url: ${GATEWAY_URL}
+    connect-timeout: 1s
+    read-timeout: 2s
+    max-attempts: 3

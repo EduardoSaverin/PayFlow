@@ -1,0 +1,74 @@
+x-java: &java
+  restart: unless-stopped
+  mem_limit: 1g
+  healthcheck:
+    test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\" >&3; grep -q UP <&3'"]
+    interval: 5s
+    timeout: 5s
+    retries: 30
+
+x-otel: &otel
+  OTEL_METRICS_EXPORTER: none
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://tempo:4318/v1/traces
+  OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://loki:3100/otlp/v1/logs
+
+x-db: &db
+  DB_USER: payflow
+  DB_PASSWORD: payflow
+
+x-payment: &payment
+  <<: *java
+  image: payflow/payment-service
+  build: { context: ., dockerfile: docker/Dockerfile, args: { MODULE: payment-service } }
+  environment:
+    <<: [*otel, *db]
+    OTEL_SERVICE_NAME: payment-service
+    DB_URL: jdbc:postgresql://postgres:5432/payments
+    AUTH_JWKS_URL: http://auth-service:8080/auth/jwks
+    GATEWAY_URL: http://gateway-simulator:8080
+  depends_on:
+    postgres: { condition: service_healthy }
+    auth-service: { condition: service_healthy }
+    gateway-simulator: { condition: service_healthy }
+
+services:
+  auth-service:
+    <<: *java
+    image: payflow/auth-service
+    build: { context: ., dockerfile: docker/Dockerfile, args: { MODULE: auth-service } }
+    environment:
+      <<: [*otel, *db]
+      OTEL_SERVICE_NAME: auth-service
+      DB_URL: jdbc:postgresql://postgres:5432/auth
+    depends_on:
+      postgres: { condition: service_healthy }
+    ports: ["${BIND:-127.0.0.1}:18101:8080"]
+
+  gateway-simulator:
+    <<: *java
+    image: payflow/gateway-simulator
+    build: { context: ., dockerfile: docker/Dockerfile, args: { MODULE: gateway-simulator } }
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: gateway-simulator
+    ports: ["${BIND:-127.0.0.1}:18104:8080"]
+
+  payment-service-1:
+    <<: *payment
+    ports: ["${BIND:-127.0.0.1}:18102:8080"]
+
+  payment-service-2:
+    <<: *payment
+    ports: ["${BIND:-127.0.0.1}:18103:8080"]
+
+  nginx:
+    image: nginx:1.30-alpine
+    volumes: ["./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro"]
+    ports: ["${BIND:-127.0.0.1}:18000:80"]
+    depends_on:
+      payment-service-1: { condition: service_healthy }
+      payment-service-2: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
+      interval: 5s

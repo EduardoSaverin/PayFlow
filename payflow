@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# PayFlow helper. Run ./payflow with no arguments for help.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+PORTS="18000 18030 18091 18101 18102 18103 18104 18432"
+
+check_ports() {
+  # Ports already held by PayFlow itself are fine.
+  [ -n "$(docker compose ps -q)" ] && return 0
+  local busy=""
+  for p in $PORTS; do
+    if ss -tlnH | awk '{print $4}' | grep -qE ":$p$"; then busy="$busy $p"; fi
+  done
+  if [ -n "$busy" ]; then echo "These ports are already in use:$busy"; exit 1; fi
+}
+
+show_addresses() {
+  local host=localhost
+  if grep -qs '^BIND=0.0.0.0' .env; then host=$(hostname -I | awk '{print $1}'); fi
+  echo "API http://$host:18000   Grafana http://$host:18030"
+}
+
+lab() {
+  local file
+  file=$(ls load/"$1"-*.js 2>/dev/null | head -1) || true
+  if [ -z "$file" ]; then echo "No lab '$1'. Available:"; ls load | grep -E '^[0-9]'; exit 1; fi
+  local code=0 name
+  name=$(basename "$file" .js)
+  docker compose run --rm -T k6 run -q -o experimental-prometheus-rw "/$file" || code=$?
+  echo
+  case $code in
+    0)  echo "PASS  $name" ;;
+    99) echo "FAIL  $name: see the rows marked with a cross above" ;;   # k6 uses 99 for a missed target
+    *)  echo "ERROR $name: the lab itself did not run properly (code $code)" ;;
+  esac
+  return $code
+}
+
+case "${1:-help}" in
+  up)      check_ports; docker compose up -d --build --wait; show_addresses ;;
+  rebuild) docker compose up -d --build --wait payment-service-1 payment-service-2 ;;
+  lab)     lab "${2:?Which lab? For example: ./payflow lab 01}" ;;
+  clean)   docker compose exec -T postgres psql -q -U payflow payments -c "TRUNCATE payment, daily_usage"; echo "All payments and limits cleared" ;;
+  sql)     docker compose exec postgres psql -U payflow payments ;;
+  logs)    docker compose logs -f --tail 50 payment-service-1 payment-service-2 ;;
+  down)    docker compose down ;;
+  *) cat <<'H'
+./payflow up         Build and start everything
+./payflow lab 01     Run a lab (00 to 04)
+./payflow rebuild    Apply your changes to payment-service
+./payflow clean      Delete all payments and limit totals (test data only)
+./payflow sql        Open the payments database
+./payflow logs       Follow payment-service logs
+./payflow down       Stop everything (data is kept)
+H
+  ;;
+esac
