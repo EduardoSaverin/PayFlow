@@ -23,6 +23,9 @@ public class DailyLimitService {
     }
 
     public void reserve(String merchantId, String userId, long amountPaise) {
+        if (amountPaise > properties.dailyLimitPaise()) {
+            throw new LimitExceededException();
+        }
         save(merchantId, userId, amountPaise, properties.dailyLimitPaise());
     }
 
