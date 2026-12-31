@@ -2,10 +2,13 @@ package com.payflow.payment;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
-/** Keeps each user's total for the day within the limit. */
+/**
+ * Keeps each user's total for the day within the limit.
+ */
 @Service
 public class DailyLimitService {
 
@@ -20,22 +23,18 @@ public class DailyLimitService {
     }
 
     public void reserve(String merchantId, String userId, long amountPaise) {
-        long total = used(merchantId, userId) + amountPaise;
-        if (total > properties.dailyLimitPaise()) {
-            throw new LimitExceededException();
-        }
-        save(merchantId, userId, total);
+        save(merchantId, userId, amountPaise, properties.dailyLimitPaise());
     }
 
     public void release(String merchantId, String userId, long amountPaise) {
-        save(merchantId, userId, used(merchantId, userId) - amountPaise);
+        save(merchantId, userId, used(merchantId, userId) - amountPaise, properties.dailyLimitPaise());
     }
 
     public long used(String merchantId, String userId) {
         return jdbc.sql("""
-                SELECT used_paise FROM daily_usage
-                WHERE merchant_id = :merchantId AND user_id = :userId AND day = :day
-                """)
+                        SELECT used_paise FROM daily_usage
+                        WHERE merchant_id = :merchantId AND user_id = :userId AND day = :day
+                        """)
                 .param("merchantId", merchantId)
                 .param("userId", userId)
                 .param("day", LocalDate.now(INDIA))
@@ -44,17 +43,22 @@ public class DailyLimitService {
                 .orElse(0L);
     }
 
-    private void save(String merchantId, String userId, long usedPaise) {
-        jdbc.sql("""
-                INSERT INTO daily_usage (merchant_id, user_id, day, used_paise)
-                VALUES (:merchantId, :userId, :day, :used)
-                ON CONFLICT (merchant_id, user_id, day) DO UPDATE SET used_paise = EXCLUDED.used_paise
-                """)
+    private void save(String merchantId, String userId, long amountPaise, long limit) {
+        if (jdbc.sql("""
+                                INSERT INTO daily_usage (merchant_id, user_id, day, used_paise)
+                                VALUES (:merchantId, :userId, :day, :amount)
+                                ON CONFLICT (merchant_id, user_id, day) DO UPDATE
+                                SET used_paise = daily_usage.used_paise + EXCLUDED.used_paise
+                                WHERE daily_usage.used_paise + EXCLUDED.used_paise <= :limit
+                        """)
                 .param("merchantId", merchantId)
                 .param("userId", userId)
                 .param("day", LocalDate.now(INDIA))
-                .param("used", usedPaise)
-                .update();
+                .param("amount", amountPaise)
+                .param("limit", limit)
+                .update() == 0) {
+            throw new LimitExceededException();
+        }
     }
 
     public static class LimitExceededException extends RuntimeException {
