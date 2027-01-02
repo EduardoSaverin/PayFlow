@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
@@ -67,7 +68,7 @@ public class PaymentController {
 
     @GetMapping("/limits/{userId}")
     public Map<String, Long> limit(@AuthenticationPrincipal Jwt merchant, @PathVariable String userId) {
-        return Map.of("usedPaise", limits.used(merchant.getSubject(), userId, LocalDate.now(INDIA)));
+        return Map.of("usedPaise", limits.used(merchant.getSubject(), userId, OffsetDateTime.now()));
     }
 
     @ExceptionHandler(DailyLimitService.LimitExceededException.class)

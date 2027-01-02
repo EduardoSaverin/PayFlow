@@ -1,6 +1,7 @@
 package com.payflow.payment;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -22,14 +23,14 @@ public class DailyLimitService {
         this.properties = properties;
     }
 
-    public void reserve(String merchantId, String userId, long amountPaise, LocalDate day) {
+    public void reserve(String merchantId, String userId, long amountPaise, OffsetDateTime day) {
         if (amountPaise > properties.dailyLimitPaise()) {
             throw new LimitExceededException();
         }
         save(merchantId, userId, amountPaise, properties.dailyLimitPaise(), day);
     }
 
-    public void release(String merchantId, String userId, long amountPaise, LocalDate day) {
+    public void release(String merchantId, String userId, long amountPaise, OffsetDateTime day) {
         jdbc.sql("""
                      UPDATE daily_usage
                      SET used_paise = used_paise - :amount
@@ -37,25 +38,25 @@ public class DailyLimitService {
                      """)
                 .param("merchantId", merchantId)
                 .param("userId", userId)
-                .param("day", day)
+                .param("day", day.atZoneSameInstant(INDIA).toLocalDate())
                 .param("amount", amountPaise)
                 .update();
     }
 
-    public long used(String merchantId, String userId, LocalDate day) {
+    public long used(String merchantId, String userId, OffsetDateTime day) {
         return jdbc.sql("""
                         SELECT used_paise FROM daily_usage
                         WHERE merchant_id = :merchantId AND user_id = :userId AND day = :day
                         """)
                 .param("merchantId", merchantId)
                 .param("userId", userId)
-                .param("day", day)
+                .param("day", day.atZoneSameInstant(INDIA).toLocalDate())
                 .query(Long.class)
                 .optional()
                 .orElse(0L);
     }
 
-    private void save(String merchantId, String userId, long amountPaise, long limit, LocalDate day) {
+    private void save(String merchantId, String userId, long amountPaise, long limit, OffsetDateTime day) {
         if (jdbc.sql("""
                                 INSERT INTO daily_usage (merchant_id, user_id, day, used_paise)
                                 VALUES (:merchantId, :userId, :day, :amount)
