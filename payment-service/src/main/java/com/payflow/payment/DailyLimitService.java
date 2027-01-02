@@ -22,11 +22,11 @@ public class DailyLimitService {
         this.properties = properties;
     }
 
-    public void reserve(String merchantId, String userId, long amountPaise) {
+    public void reserve(String merchantId, String userId, long amountPaise, LocalDate day) {
         if (amountPaise > properties.dailyLimitPaise()) {
             throw new LimitExceededException();
         }
-        save(merchantId, userId, amountPaise, properties.dailyLimitPaise());
+        save(merchantId, userId, amountPaise, properties.dailyLimitPaise(), day);
     }
 
     public void release(String merchantId, String userId, long amountPaise) {
@@ -55,7 +55,7 @@ public class DailyLimitService {
                 .orElse(0L);
     }
 
-    private void save(String merchantId, String userId, long amountPaise, long limit) {
+    private void save(String merchantId, String userId, long amountPaise, long limit, LocalDate day) {
         if (jdbc.sql("""
                                 INSERT INTO daily_usage (merchant_id, user_id, day, used_paise)
                                 VALUES (:merchantId, :userId, :day, :amount)
@@ -65,9 +65,9 @@ public class DailyLimitService {
                         """)
                 .param("merchantId", merchantId)
                 .param("userId", userId)
-                .param("day", LocalDate.now(INDIA))
                 .param("amount", amountPaise)
                 .param("limit", limit)
+                .param("day", day)
                 .update() == 0) {
             throw new LimitExceededException();
         }
