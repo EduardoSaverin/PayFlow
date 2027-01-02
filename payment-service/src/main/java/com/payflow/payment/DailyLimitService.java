@@ -68,7 +68,7 @@ public class DailyLimitService {
                 .param("userId", userId)
                 .param("amount", amountPaise)
                 .param("limit", limit)
-                .param("day", day)
+                .param("day", day.atZoneSameInstant(INDIA).toLocalDate())
                 .update() == 0) {
             throw new LimitExceededException();
         }
