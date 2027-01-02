@@ -40,12 +40,12 @@ public class PaymentService {
                     .orElseThrow(() -> new IllegalStateException("Payment key exists but no payment was found:" + idempotencyKey));
         }
 
-        limits.reserve(merchantId, request.userId(), request.amountPaise());
+        limits.reserve(merchantId, request.userId(), request.amountPaise(), payment.createdAt().toLocalDate());
 
         GatewayClient.Result result = gateway.charge(payment.id(), payment.amountPaise());
         payments.complete(payment.id(), result.status(), result.reference());
         if (result.status() == Payment.Status.FAILED) {
-            limits.release(merchantId, payment.userId(), payment.amountPaise());
+            limits.release(merchantId, payment.userId(), payment.amountPaise(), payment.createdAt().toLocalDate());
         }
 
         log.info("Payment finished: payment={} status={}", payment.id(), result.status());

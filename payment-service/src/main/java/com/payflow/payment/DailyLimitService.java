@@ -29,7 +29,7 @@ public class DailyLimitService {
         save(merchantId, userId, amountPaise, properties.dailyLimitPaise(), day);
     }
 
-    public void release(String merchantId, String userId, long amountPaise) {
+    public void release(String merchantId, String userId, long amountPaise, LocalDate day) {
         jdbc.sql("""
                      UPDATE daily_usage
                      SET used_paise = used_paise - :amount
@@ -37,19 +37,19 @@ public class DailyLimitService {
                      """)
                 .param("merchantId", merchantId)
                 .param("userId", userId)
-                .param("day", LocalDate.now(INDIA))
+                .param("day", day)
                 .param("amount", amountPaise)
                 .update();
     }
 
-    public long used(String merchantId, String userId) {
+    public long used(String merchantId, String userId, LocalDate day) {
         return jdbc.sql("""
                         SELECT used_paise FROM daily_usage
                         WHERE merchant_id = :merchantId AND user_id = :userId AND day = :day
                         """)
                 .param("merchantId", merchantId)
                 .param("userId", userId)
-                .param("day", LocalDate.now(INDIA))
+                .param("day", day)
                 .query(Long.class)
                 .optional()
                 .orElse(0L);

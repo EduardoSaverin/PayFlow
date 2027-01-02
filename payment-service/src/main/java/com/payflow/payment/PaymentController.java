@@ -4,6 +4,9 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -35,6 +38,7 @@ public class PaymentController {
     private final PaymentService service;
     private final PaymentRepository payments;
     private final DailyLimitService limits;
+    private final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
 
     public PaymentController(PaymentService service, PaymentRepository payments, DailyLimitService limits) {
         this.service = service;
@@ -63,7 +67,7 @@ public class PaymentController {
 
     @GetMapping("/limits/{userId}")
     public Map<String, Long> limit(@AuthenticationPrincipal Jwt merchant, @PathVariable String userId) {
-        return Map.of("usedPaise", limits.used(merchant.getSubject(), userId));
+        return Map.of("usedPaise", limits.used(merchant.getSubject(), userId, LocalDate.now(INDIA)));
     }
 
     @ExceptionHandler(DailyLimitService.LimitExceededException.class)
