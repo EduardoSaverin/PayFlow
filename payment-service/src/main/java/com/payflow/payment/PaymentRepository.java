@@ -36,10 +36,10 @@ public class PaymentRepository {
                 .update();
     }
 
-    public void complete(UUID id, Payment.Status status, String gatewayReference) {
-        jdbc.sql("""
+    public int complete(UUID id, Payment.Status status, String gatewayReference) {
+        return jdbc.sql("""
                 UPDATE payment SET status = :status, gateway_reference = :reference, updated_at = now()
-                WHERE id = :id
+                WHERE id = :id AND status NOT IN ('FAILED', 'SUCCESS')
                 """)
                 .param("status", status.name())
                 .param("reference", gatewayReference)

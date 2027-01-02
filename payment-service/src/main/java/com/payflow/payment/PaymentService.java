@@ -24,11 +24,26 @@ public class PaymentService {
         this.gateway = gateway;
     }
 
+    public GatewayClient.Result chargeBank(Payment payment) {
+        return gateway.charge(payment.id(), payment.amountPaise());
+    }
+
     @Transactional
-    public Payment create(String merchantId, String idempotencyKey, PaymentController.CreateRequest request) {
+    public Payment updatePayment(String merchantId, Payment payment, GatewayClient.Result result) {
+        int modified = payments.complete(payment.id(), result.status(), result.reference());
+        if (result.status() == Payment.Status.FAILED && modified == 1) {
+            limits.release(merchantId, payment.userId(), payment.amountPaise(), payment.createdAt());
+        }
+
+        log.info("Payment finished: payment={} status={}", payment.id(), result.status());
+        return payments.find(merchantId, payment.id()).orElseThrow();
+    }
+
+    @Transactional
+    public SaveResult savePayment(String merchantId, String idempotencyKey, PaymentController.CreateRequest request) {
         List<Payment> existing = payments.findByKey(merchantId, idempotencyKey);
         if (!existing.isEmpty()) {
-            return existing.getFirst();
+            return new SaveResult(existing.getFirst(), Boolean.FALSE);
         }
 
         Payment payment = new Payment(UUID.randomUUID(), merchantId, request.userId(), idempotencyKey,
@@ -36,19 +51,13 @@ public class PaymentService {
 
         if (payments.insert(payment) == 0) {
             return payments.findByKey(merchantId, idempotencyKey)
-                    .stream().findFirst()
+                    .stream().findFirst().map(p -> new SaveResult(p, Boolean.FALSE))
                     .orElseThrow(() -> new IllegalStateException("Payment key exists but no payment was found:" + idempotencyKey));
         }
 
         limits.reserve(merchantId, request.userId(), request.amountPaise(), payment.createdAt());
-
-        GatewayClient.Result result = gateway.charge(payment.id(), payment.amountPaise());
-        payments.complete(payment.id(), result.status(), result.reference());
-        if (result.status() == Payment.Status.FAILED) {
-            limits.release(merchantId, payment.userId(), payment.amountPaise(), payment.createdAt());
-        }
-
-        log.info("Payment finished: payment={} status={}", payment.id(), result.status());
-        return payments.find(merchantId, payment.id()).orElseThrow();
+        return new SaveResult(payment, Boolean.TRUE);
     }
+
+    static record SaveResult(Payment payment, boolean created) {}
 }

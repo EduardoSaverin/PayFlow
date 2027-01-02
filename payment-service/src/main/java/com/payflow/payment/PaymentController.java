@@ -5,7 +5,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -52,7 +51,13 @@ public class PaymentController {
     public Payment create(@AuthenticationPrincipal Jwt merchant,
                           @RequestHeader("Idempotency-Key") String idempotencyKey,
                           @Valid @RequestBody CreateRequest request) {
-        return service.create(merchant.getSubject(), idempotencyKey, request);
+        PaymentService.SaveResult savePayment = service.savePayment(merchant.getSubject(), idempotencyKey, request);
+        if (!savePayment.created()) {
+            return savePayment.payment();
+        }
+        GatewayClient.Result result = service.chargeBank(savePayment.payment());
+
+        return service.updatePayment(merchant.getSubject(), savePayment.payment(), result);
     }
 
     @GetMapping("/payments/{id}")
